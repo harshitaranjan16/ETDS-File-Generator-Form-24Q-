@@ -1,0 +1,316 @@
+FUNCTION ded_detail (	out_file in text_io.file_type, 
+											inc in number, 
+											cd_cnt_m in number,
+											tot_cntm in number,
+											bnk_chln_m in number,
+											sum_m in number,
+											brnch_code in number,
+											p_m in char,
+											ch_dt_m in char
+    )
+
+ 
+ RETURN number IS
+
+i								number(6); 
+v_challane_dtl	varchar(1800);
+v_string_3      varchar2(1800);
+ddct_cnt    		number(6) :=0;
+bnk_chln_no			number(6) :=0;
+tds30						number(12) :=0;
+surcharge				number(12) :=0;
+cess						number(12) :=0;
+tot_amt_m				number(12) :=0;
+k								number(6);
+cnt_prp					number(6):=0;
+cnt_ret				number(6):=0;
+ret_mm 		number(4):=0;
+retstno 	number(4):=0;
+ret				number(4):=0;
+adj				number(4):=0;
+ret_grt 	number(11):=0;
+ret_le	 	number(11):=0;
+ret_tax 	number(11):=0; 
+ret_cess	number(11):=0;
+zero_rcrd	number(5):=0;
+adj_tax 	number(11):=0;
+tax_325 	number(11):=0;
+adj_incm	number(11):=0;
+sum_tot											number(13):=0;
+sum_tds											number(13):=0;
+sum_cess										number(13):=0;
+prp_tax											number(11):=0;
+tds            							number(15):=0;
+tax_dpst          					number(15):=0;
+gross_tds33    						number(15):=0;
+gross_tds      						number(15):=0;
+staff_no         					varchar2(6);
+staff_name         				varchar2(75);
+pan_no         						varchar2(10);
+dd_amt         						number(15);
+payd_amt         						number(15);
+TOT_AMT         						number(15);
+TOT_TAX         						number(15);
+TOT_CESS         						number(15);
+TOT_SUR         						number(15);
+flag										number(1):=0;
+flag2										number(1):=0;
+chln_flag1										number(1):=0;
+chln_flag2										number(1):=0;
+skipped								number(6):=0;
+ch_dt									varchar(10):='';
+cd_cnt									number(6):=0;
+man_incm	number(11):=0;
+man_tax		number(11):=0;
+sal_tax_tot		number(15):=0;
+man_tax_tot		number(15):=0;
+ret_tax_tot		number(15):=0;
+tot_etds		number(15):=0;
+vr_bnft_txbl number(11):=0;
+vr_flag number(1):=0;
+
+bsr_cd varchar2(8);
+chalan_no varchar2(8);
+chalan_dt varchar2(10);
+prd_frm varchar2(10);
+prd_to varchar2(10);
+
+cursor c1 is 
+--select stno, sum(t.INCOME_TAXBLE) as incm, sum(t.ETDS) as etds, tax as tax_, cess as cess_, name, pan from  payroll.TAX_INCOME_ETDS t where  to_number(t.mmyy)=p_m;-- group by t.stno;
+
+select stno, sum(t.INCOME_TAXBLE) as incm, sum(t.ETDS) as etds, sum(tax) as tax_, sum(cess) as cess_, name, pan,chalan_no,qtr from  payroll.TAX_INCOME_ETDS t  
+where  QTR='Q'||:P_QTR --and fin_yr='2023-24'
+group by stno , pan,chalan_no,qtr,ind,name
+order by chalan_no,stno;-- group by t.stno;
+
+ 
+BEGIN 
+  	TOT_TAX         			:=0;
+   	TOT_CESS         			:=0;
+   	TOT_SUR         			:=0;
+   	sal_tax_tot		 				:=0;
+		man_tax_tot		 	      :=0;
+		ret_tax_tot		        :=0;
+		tot_etds			        :=0;
+		chln_flag1						:=1;
+		chln_flag2						:=0;
+  
+  i:=inc;
+  cnt_ret:=0;
+  ch_dt:=ch_dt_m;
+ 
+  
+--message('P_M: '||p_m);
+for r1 in c1
+loop
+	
+begin 
+chln_flag1:=nvl(r1.chalan_no,0);
+
+-------------------------------------------------------------------------------------------------------------------	
+--	IF p_m='219' and  tot_etds >=155000000 and flag = 0 then 
+	IF chln_flag1> chln_flag2 then 
+		chln_flag2:=chln_flag1;
+		flag:=2;
+		cd_cnt:=chln_flag1;
+	--	ch_dt:='30042019';
+		tot_etds :=0;
+		tot_amt_m:=0;
+		ddct_cnt:=0;
+		bsr_cd :='';
+	chalan_no :='';
+	chalan_dt :='';
+	prd_frm :='';
+	prd_to:='';
+			select sum(tax) , sum(cess) ,sum(etds),count(*)into tds30, cess,tot_amt_m,ddct_cnt from  payroll.TAX_INCOME_ETDS t where  chalan_no=chln_flag1 and qtr='Q'||:P_QTR;
+		--	message('challan sum');
+			select BSR_CD, CHALAN_NO,CHALAN_DT, PRD_FRM ,PRDT_TO into bsr_cd,chalan_no, chalan_dt,prd_frm ,prd_to from payroll.TAX_ETDS_CHALLAN where qtr='Q'||:P_QTR and chalan_CNT=chln_flag1 and fin_yr='2024-25';
+	message('Chalan no: '||chln_flag1);
+	message('Chalan no: '||chln_flag1||': Total Record in '||i||' Total Sum :'||tot_amt_m||' Zero Record :'||zero_rcrd||'; Skipped '||skipped||'; Sum TDS- '||tds30||'; Sum Cess- '||cess||'; Sum Surcharge-'||'0'||'; TDS+CESS+SURCHARGE '||(tds30+cess));	
+  v_challane_dtl:=	lpad(i,9,0)||'^'||
+										'CD'||'^'|| 
+										lpad(1,9,0)||'^'||
+										lpad(cd_cnt,9,0)||'^'||
+										lpad(ddct_cnt,9,0)||'^'||
+										'N'||'^'||'^'||'^'||'^'||'^'||'^'||
+										lpad(chalan_no,5,0)||'^'||'^'||'^'||'^'||
+										lpad(bsr_cd,7,0)||'^'||'^'||
+										chalan_dt||'^'||'^'||'^'||'^'||
+										lpad(tds30,12,0)||'.00'||'^'||
+										lpad(surcharge,12,0)||'.00'||'^'||
+										lpad(cess,12,0)||'.00'||'^'||
+										lpad('0',12,0)||'.00'||'^'||
+										lpad('0',12,0)||'.00'||'^'||
+										lpad(tot_amt_m,12,0)||'.00'||'^'||'^'||
+										lpad(tot_amt_m,12,0)||'.00'||'^'||
+										lpad(tds30,12,0)||'.00'||'^'||
+										lpad(surcharge,12,0)||'.00'||'^'||
+										lpad(cess,12,0)||'.00'||'^'||
+										lpad(tot_amt_m,12,0)||'.00'||'^'||
+										lpad('0',12,0)||'.00'||'^'||
+										lpad('0',12,0)||'.00'||'^'||'^'||
+										'N'||'^'||'^'||
+										lpad('0',12,0)||'.00'||'^'||
+										'200'||'^'
+										;
+										
+text_io.put_line(out_file,v_challane_dtl);
+i:=i+1;
+k:=1;
+ 
+ 
+ v_string_3:=lpad(i,9,0)||'^'||
+	      'DD'||'^'||
+	      lpad(1,9,0)||'^'||
+	     	lpad(cd_cnt,9,0)||'^'||
+	      lpad(k,9,0)||'^'||
+	      'O'||'^'||
+	      lpad(staff_no,9,0)||'^'||'^'||'^'||
+	      rpad(pan_no,10,' ')||'^'||'^'||'^'||
+	      rpad(staff_name,75,' ')||'^'||
+	      lpad(round(tds),12,0)||'.00'||'^'||
+	      lpad(round(surcharge),12,0)||'.00'||'^'||
+	      lpad(round(cess),12,0)||'.00'||'^'||
+	      lpad(round(tax_dpst),12,0)||'.00'||'^'||'^'||
+	      lpad(round(tax_dpst),12,0)||'.00'||'^'||'^'||'^'||
+	      lpad(round(PAYD_AMT),12,0)||'.00'||'^'||     
+	      '01'||substr(ch_dt,3,8)||'^'||
+	      '01'||substr(ch_dt,3,8)||'^'||
+	      ch_dt||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||
+  			 '92A'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^';
+		  
+
+
+ --text_io.put_line(out_file,v_string_3);
+
+--i:=i+1;
+--k:=k+1;
+
+
+  	TOT_TAX         			:=0;
+   	TOT_CESS         			:=0;
+   	TOT_SUR         			:=0;
+	END IF;
+
+
+TOT_AMT:=0;	
+PAYD_AMT:=0;
+adj:=0;
+TOT_AMT:=r1.etds;	
+PAYD_AMT:=r1.incm;
+sal_tax_tot:=sal_tax_tot+TOT_AMT;
+
+		ret_mm 		:=0;
+		retstno 	:=0;
+		ret				:=0;
+		ret_grt 	:=0;
+		ret_le	 	:=0;
+		ret_tax 	:=0;
+		cess			:=0;
+		tds				:=0;
+		dd_amt		:=0;
+		adj				:=0;
+		adj_tax		:=0;
+		adj_incm	:=0;
+		tax_325		:=0;
+		vr_bnft_txbl:=0;
+		tot_etds  := tot_etds+TOT_AMT;
+	 
+---------------------------------------------------------------------------------------------------------------------------------------------------------	  
+	  adj:=0;
+	  flag2:=9;
+
+staff_no:=''	;
+staff_name:='' ;
+pan_no:='';
+
+
+	  	staff_no:=r1.stno	;
+	   	staff_name:=r1.name ;
+	    pan_no:=r1.pan;
+
+	  
+	  
+	  		
+	  		
+	  	dd_amt:=TOT_AMT ;
+	
+	 		
+	 		cess:=r1.cess_;
+	  	tds:=r1.tax_;
+	 	
+	  	surcharge:=0.00;
+	  	tax_dpst:=dd_amt;
+
+
+	  
+	  	
+	  	tax_dpst:=round(tax_dpst);
+	  	
+	  	sum_tot:=sum_tot+tax_dpst;
+	  	 
+ 	 
+	 TOT_TAX 	:= TOT_TAX+ tds;
+   TOT_CESS := TOT_CESS + cess; 
+   TOT_SUR  := TOT_SUR +surcharge;
+
+	  
+	  zero_rcrd:=0;
+	  
+	  if (PAYD_AMT <= 0) or (PAYD_AMT <= tax_dpst) then 
+	  	payd_AMT:=tax_dpst;
+	  
+	  end if; 
+	  
+	
+
+		if (tax_dpst=0 and PAYD_AMT =0) or ((pan_no=' ' or pan_no is null or pan_no='' or pan_no='0' or pan_no='0000000000') and tax_dpst=0 )  then
+		
+		zero_rcrd:=zero_rcrd+1;
+		elsif r1.stno in ('000000') then 
+
+		
+		skipped:=skipped+1;
+		
+		
+		
+	else
+	
+	   v_string_3:=lpad(i,9,0)||'^'||
+	      'DD'||'^'||
+	      lpad(1,9,0)||'^'||
+	     	lpad(cd_cnt,9,0)||'^'||
+	      lpad(k,9,0)||'^'||
+	      'O'||'^'||
+	      lpad(staff_no,9,0)||'^'||'^'||'^'||
+	      rpad(pan_no,10,' ')||'^'||'^'||'^'||
+	      rpad(staff_name,75,' ')||'^'||
+	      lpad(round(tds),12,0)||'.00'||'^'||
+	      lpad(round(surcharge),12,0)||'.00'||'^'||
+	      lpad(round(cess),12,0)||'.00'||'^'||
+	      lpad(round(tax_dpst),12,0)||'.00'||'^'||'^'||
+	      lpad(round(tax_dpst),12,0)||'.00'||'^'||'^'||'^'||
+	      lpad(round(PAYD_AMT),12,0)||'.00'||'^'||     
+	      prd_frm||'^'||
+	      prd_frm||'^'||
+	      chalan_dt||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||
+  		 '92A'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^';
+		  
+	  i:=i+1;
+	  
+	  k:=k+1;
+	   
+	  
+	  
+	  
+	  	text_io.put_line(out_file,v_string_3);
+	end if;
+	
+end;
+end loop;
+	
+message(p_m||': Total Record in '||i||' Total Sum :'||sum_tot||' Zero Record :'||zero_rcrd||'; Skipped '||skipped||'; Sum TDS- '||TOT_TAX||'; Sum Cess- '||TOT_cess||'; Sum Surcharge-'||TOT_SUR||'; TDS+CESS+SURCHARGE '||(TOT_TAX+TOT_cess+TOT_SUR));
+return i;
+
+  
+END;

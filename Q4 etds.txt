@@ -1,0 +1,298 @@
+
+PROCEDURE Q24_ETDS IS 
+
+ out_file   			 					text_io.file_type;
+ v_string_1         					varchar2(1800);
+ v_string_2         					varchar2(1800);
+ v_string_3         					varchar2(1800);
+ v_challane_dtl     					varchar2(1800); 
+ fname  			   						varchar2(30);
+ floc  			   						varchar2(30); 
+ i         			 	 					number(6):=1;
+ j                 					number(6):=1;
+ k                 					number(6):=1;
+v_challan_cnt     					number(6):=0; 
+ CD_CNT        			 	 			number(6):=0;
+ ddct_cnt										number(6):=0;
+ bnk_chln_no								number(6):=0;
+ brnch_code									number(6):='4329';
+ chln_date									char(10);
+ ded_date									char(10);
+tds30												number(11,2):=0;
+cess												number(11,2):=0;												
+surcharge										number(11,2):=0;
+
+tot_amt_m										number(11,2):=0.00;
+prp_pay_code								number(11,2):=0.00;
+prp_pay_amt									number(11,2):=0.00;
+prp_rec_code								number(11,2):=0.00;
+prp_rec_amt									number(11,2):=0.00;
+tax_tot_325									number(11):=0;
+	  	
+	
+   tds            						number(15,2):=0;
+   tax_dpst          						number(15,2):=0;
+   
+   gross_tds33    						number(15,2):=0;
+   gross_tds      						number(15,2):=0;
+   staff_no         					varchar2(6);
+   staff_name         				varchar2(75);
+   pan_no         						varchar2(11);
+   dd_amt         						number(15,2);
+   payd_amt         						number(15,2);
+   nor_prp_tax								number(11):=0;
+   dt_pay 	date:=to_date('01/07/2014','DD/MM/YYYY');
+   dt_ded 	date:=to_date('07/07/2014','DD/MM/YYYY');
+quarter char(2);
+fin_yr	char(4):=to_char(:P_YY);
+fin_yr_2 char(4);
+assmnt_yr char(4):= to_char(to_number(fin_yr)+1);
+
+p_m1 number(6):=0;
+p_m2 number(6):=0;
+p_m3 number(6):=0;
+
+sum_m1 number(15,2):=0.0;
+sum_m2 number(15,2):=0.0;
+sum_m3 number(15,2):=0.0;
+
+ret_sum_m1 number(15,2):=0.0;
+ret_sum_m2 number(15,2):=0.0;
+ret_sum_m3 number(15,2):=0.0;
+
+man_tax1 number(15,2):=0.0;
+man_tax2 number(15,2):=0.0;
+man_tax3 number(15,2):=0.0;
+
+adj_tax1 number(11,2):=0.0;
+adj_tax2 number(11,2):=0.0;
+adj_tax3 number(11,2):=0.0;
+
+taxm1 number(15,2):=0.0;
+taxm2 number(15,2):=0.0;
+taxm3 number(15,2):=0.0;
+
+cessm1 number(15,2):=0.0;
+cessm2 number(15,2):=0.0;
+cessm3 number(15,2):=0.0;
+
+man_cntm1 number(10):=0;
+man_cntm2 number(10):=0;
+man_cntm3 number(10):=0;
+
+
+adj_cntm1 number(10):=0;
+adj_cntm2 number(10):=0;
+adj_cntm3 number(10):=0;
+
+
+tot_cntm1 number(10):=0;
+tot_cntm2 number(10):=0;
+tot_cntm3 number(10):=0;
+
+ret_cntm1 number(10):=0;
+ret_cntm2 number(10):=0;
+ret_cntm3 number(10):=0;
+
+total_sum number(15,2):=0.0;
+total_cnt number(10):=0;
+cnt_prp 	number (6):=0;
+
+
+
+
+
+
+
+BEGIN
+
+ 	
+
+if :p_qtr = 1 then 
+quarter:='Q1';
+p_m1:= to_number(to_char(:P_qtr+2)||to_char(:P_YY));
+p_m2:=p_m1+10000;
+p_m3:=p_m1+20000;	
+	
+
+
+
+end if ;
+if :p_qtr = 2 then 
+quarter:='Q2';
+p_m1:= to_number(to_char(:P_qtr+4)||to_char(:P_YY));
+p_m2:=p_m1+10000;
+p_m3:=p_m1+20000;	
+
+
+	
+end if ;
+
+if :p_qtr = 3 then 
+quarter:='Q3';
+p_m1:= to_number(to_char(:P_qtr+6)||to_char(:P_YY));
+p_m2:=p_m1+1000;
+p_m3:=p_m1+2000;	
+	
+end if ;
+
+if :p_qtr = 4 then 
+quarter:='Q4';
+
+p_m1:= to_number(to_char(:P_qtr+8)||to_char(:P_YY));
+p_m2:='1'||to_char(:P_YY+1);
+p_m3:='2'||to_char(:P_YY+1);
+
+	
+end if ;
+
+
+--p_m1:= p_m1||20;
+--p_m2:= p_m2||20;
+--p_m3:= p_m3||20;
+
+message('month :'||p_m1||' '||p_m2||' '||p_m3);
+
+	message('Data file Creation started');
+		fname:='TAX_24Q_Q'||:p_qtr||'_'||to_char(SYSDATE,'DDMMYYYY')||'.txt'; 
+		--	fname:='NOR_PRP'||:p_qtr||'_'||to_char(SYSDATE,'DDMMYYYY')||'.txt'; 
+		
+	--		message(fname);
+		out_file := Text_IO.Fopen('c:\csv\'||fname, 'w');
+		
+			message('out_file');
+		floc:='c:\csv\'||fname;		
+		message(floc);		 
+
+message('Count Started!!!');
+
+-------------------------------------------------------------------------------------
+
+				
+----------------------------------------------------------------------------------------				
+	
+	
+		
+		--	message('SALARY TAX for - '||p_m3||' : '||sum_m3);
+------------------------------------------------------------------------------------------------------------
+		
+			select count(*) , sum(e.etds), sum(tax), sum(cess) into tot_cntm1, sum_m1, taxm1, cessm1  from PAYROLL.TAX_INCOME_ETDS E where to_number(E.MMYY)=p_m1;
+			select count(*) , sum(e.etds), sum(tax), sum(cess) into tot_cntm2, sum_m2, taxm2, cessm2  from PAYROLL.TAX_INCOME_ETDS E where  to_number(E.MMYY)=p_m2;
+			select count(*) , sum(e.etds), sum(tax), sum(cess) into tot_cntm3, sum_m3, taxm3, cessm3  from PAYROLL.TAX_INCOME_ETDS E where to_number(E.MMYY)=p_m3;
+	
+		select max(CHALAN_NO)  into v_challan_cnt from PAYROLL.TAX_INCOME_ETDS E where QTR='Q'||:P_QTR;
+		message(p_m1||' TOTAL ETDS: '||sum_m1||' TAX: '||taxm1||' CESS: '||cessm1||' CNT: '||tot_cntm1);
+		message(p_m2||' TOTAL ETDS: '||sum_m2||' TAX: '||taxm2||' CESS: '||cessm2||' CNT: '||tot_cntm2);
+		message(p_m3||' TOTAL ETDS: '||sum_m3||' TAX: '||taxm3||' CESS: '||cessm3||' CNT: '||tot_cntm3);
+		
+		total_cnt:=tot_cntm1+tot_cntm2+tot_cntm3;
+		
+		message('Grand total Count'||total_cnt);
+		
+		total_sum:=sum_m1+sum_m2+sum_m3;
+		
+		message('Grand total Sum'||total_sum);
+
+
+------------------------------------------------------------------------------------------------------
+
+	message('File is open');
+--------------------------------------------------------------------------------------
+
+v_string_1:=lpad(i,9,0)||'^'||
+'FH'||'^'|| 
+'SL1'||'^'||
+'R'||'^'||
+to_char(sysdate,'ddmmyyyy')||'^'||
+lpad(1,9,0)||'^'||
+'D'||'^'||
+'RCHS00863C'||'^'||
+lpad(1,9,0)||'^'||
+'ORACLE'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'
+
+;
+
+i:=i+1;
+
+text_io.put_line(out_file,v_string_1);
+
+v_string_2:=lpad(i,9,0)||'^'||
+'BH'||'^'||
+lpad(1,9,0)||'^'||
+lpad(v_challan_cnt,9,0)||'^'||
+'24Q'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||
+'RCHS00863C'||'^'||'^'||
+'AAACS7062F'||'^'||
+'202526'||'^'||--- assessment year
+'202425'||'^'||--- fin year
+'Q'||:P_QTR||'^'||
+('STEEL AUTHORITY OF INDIA LTD,BOKAROPLANT')||'^'||
+('BOKARO STEEL PLANT')||'^'||
+('PAY ACCOUNTS SECTION')||'^'||
+('ADMINSTRATIVE BUILDING')||'^'||
+('SAIL BOKARO STEEL PLANT')||'^'||
+('BOKARO STEEL CITY')||'^'||
+('JHARKHAND-827001')||'^'||
+'35'||'^'||
+'827001'||'^'||
+('payacbsl@gmail.com')||'^'
+||'06542'||'^'
+||'240227'||'^'||
+'N'||'^'||
+'K'||'^'||
+('VINOD KUMAR')||'^'||
+('G.M.(F&A)')||'^'||
+('PAY ACCOUNTS SECTION')||'^'||
+('ADMINSTRATIVE BUILDING')||'^'||
+('SAIL BOKARO STEEL PLANT')||'^'||
+('BOKARO STEEL CITY')||'^'||
+('JHARKHAND')||'^'||          
+'35'||'^'||
+'827001'||'^'||
+('vinod.kumar@sail.in')||'^'||
+'8986872820'||'^'||
+'06542'||'^'||
+'240795'||'^'||
+'N'||'^'||
+lpad(round(total_sum),12,0)||'.00'||'^'||'^'||
+'000000000'||'^'||'^'||
+'N'||'^'||
+'N'||'^'||'^'||'^'||'^'||'^'||'^'||'^'||
+'ADWPK4798E'||'^'||'^'||'^'||
+'06542'||'^'||
+'240300'||'^'||
+'PAYACBSL@GMAIL.COM'||'^'||
+'06542'||'^'||
+'240130'||'^'||
+'VINOD.KUMAR@SAIL.IN'||'^'||
+'^'||
+'^'||
+'^'||
+'^';
+--'0'||'^'||--- 194
+--'0'||'^'||--- 194 income
+--'^'-- 72 hash 
+
+
+text_io.put_line(out_file,v_string_2);   
+
+-----------------------CHALLAN BEGINS------------------------------------------------------------------
+i:=i+1;
+cd_cnt:=cd_cnt+1;
+i:=ded_detail(out_file,i,cd_cnt,tot_cntm1,'',sum_m1,brnch_code,p_m1,'');
+
+-----------------------SECOND CHALLAN BEGINS------------------------------------------------------------------
+
+Text_IO.Fclose(out_file);  
+	message('Successfully created file at:'||floc);
+	message('Successfully created file at:'||floc);
+	
+	
+	
+
+	
+	
+
+
+
+END;
